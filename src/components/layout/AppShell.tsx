@@ -4,14 +4,18 @@ import {
   BarChart3,
   BookHeart,
   CalendarDays,
+  Cloud,
+  CloudOff,
   Compass,
   Eye,
   EyeOff,
   Flame,
   LayoutDashboard,
   ListChecks,
+  LogIn,
   Menu,
   Moon,
+  RefreshCw,
   Settings,
   Sparkles,
   Sun,
@@ -19,7 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
-import type { NavSection, ThemeMode } from '../../types/lifecraft';
+import type { AuthUser, NavSection, ThemeMode } from '../../types/lifecraft';
 
 interface AppShellProps {
   activeSection: NavSection;
@@ -31,6 +35,10 @@ interface AppShellProps {
   onCycleTheme: () => void;
   currentStreak: number;
   dailyProgressPercent: number;
+  authUser: AuthUser | null;
+  syncStatus: 'idle' | 'syncing' | 'synced' | 'error';
+  onOpenAuth: () => void;
+  onSyncNow: () => void;
   children: React.ReactNode;
 }
 
@@ -60,6 +68,10 @@ export const AppShell: React.FC<AppShellProps> = ({
   onCycleTheme,
   currentStreak,
   dailyProgressPercent,
+  authUser,
+  syncStatus,
+  onOpenAuth,
+  onSyncNow,
   children,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -180,6 +192,43 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <span>{theme}</span>
               </button>
             </div>
+
+            {authUser ? (
+              <div className="rounded-2xl bg-white/10 dark:bg-white/5 p-2.5 border border-white/15 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold truncate" style={{ color: 'var(--text-primary)' }}>
+                    {authUser.name}
+                  </p>
+                  <p className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
+                    {syncStatus === 'syncing'
+                      ? 'Syncing…'
+                      : syncStatus === 'error'
+                        ? 'Sync offline'
+                        : 'Cloud synced'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onSyncNow}
+                  title="Sync now"
+                  className="p-2 rounded-xl glass-input hover:bg-white/20 cursor-pointer shrink-0"
+                  aria-label="Sync now"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 text-cyan-400 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`}
+                  />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-500/85 to-cyan-500/85 hover:opacity-95 text-white text-xs font-bold shadow cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Sign Up / Sync Devices</span>
+              </button>
+            )}
           </div>
         </div>
       </aside>
@@ -196,6 +245,18 @@ export const AppShell: React.FC<AppShellProps> = ({
             </span>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={authUser ? onSyncNow : onOpenAuth}
+              className="p-2 rounded-xl glass-input"
+              aria-label={authUser ? 'Sync now' : 'Sign up or log in'}
+            >
+              {authUser ? (
+                <Cloud className={`w-4 h-4 text-cyan-400 ${syncStatus === 'syncing' ? 'animate-pulse' : ''}`} />
+              ) : (
+                <CloudOff className="w-4 h-4 text-slate-400" />
+              )}
+            </button>
             <button
               type="button"
               onClick={onToggleDiscreet}

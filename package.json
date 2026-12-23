@@ -9,15 +9,37 @@
     "url": "https://github.com/Gauravchaudhary76/lifecraft.git"
   },
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "cap:sync": "npm run build && npx cap sync android",
+    "desktop:exe": "npm run build && npx electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.gaurav.lifecraft",
+    "productName": "LifeCraft",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*"
+    ],
+    "win": {
+      "target": [
+        "portable"
+      ],
+      "signAndEditExecutable": false
+    }
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.1",
     "@tailwindcss/vite": "^4.3.5",
+    "@vercel/blob": "^3.0.1",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "framer-motion": "^15.0.3",
@@ -28,6 +50,8 @@
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
@@ -35,6 +59,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "typescript": "^7.1.2",

@@ -1,9 +1,13 @@
 import React, { useRef, useState } from 'react';
 import {
   Bell,
+  Cloud,
   Download,
   EyeOff,
   FileSpreadsheet,
+  LogIn,
+  LogOut,
+  RefreshCw,
   RotateCcw,
   Shield,
   Sliders,
@@ -13,6 +17,7 @@ import type {
   ActiveBackgroundConfig,
   AnimationIntensity,
   AppSettings,
+  AuthUser,
   BackgroundItem,
   BackgroundPreset,
   ThemeMode,
@@ -36,6 +41,12 @@ interface SettingsPageProps {
   settings: AppSettings;
   backgrounds: BackgroundItem[];
   presets: BackgroundPreset[];
+  authUser: AuthUser | null;
+  syncStatus: 'idle' | 'syncing' | 'synced' | 'error';
+  lastSyncedAt: string | null;
+  onOpenAuth: (mode: 'signup' | 'login') => void;
+  onSyncNow: () => Promise<void>;
+  onSignOut: () => void;
   onUpdateSettings: (partial: Partial<AppSettings>) => Promise<void>;
   onUploadBackground: (item: BackgroundItem) => Promise<void>;
   onDeleteBackground: (id: string) => Promise<void>;
@@ -47,6 +58,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   settings,
   backgrounds,
   presets,
+  authUser,
+  syncStatus,
+  lastSyncedAt,
+  onOpenAuth,
+  onSyncNow,
+  onSignOut,
   onUpdateSettings,
   onUploadBackground,
   onDeleteBackground,
@@ -125,6 +142,72 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           </div>
         )}
       </div>
+
+      {/* Account & Cross-Device Cloud Sync */}
+      <GlassCard strong animationIntensity={settings.animationIntensity} className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h3 className="text-base font-extrabold flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+            <Cloud className="w-5 h-5 text-cyan-400" />
+            Account & Cross-Device Sync
+          </h3>
+          {authUser ? (
+            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+              Signed in as <strong>{authUser.name}</strong> ({authUser.email}) •{' '}
+              {syncStatus === 'syncing'
+                ? 'Syncing…'
+                : syncStatus === 'error'
+                  ? 'Offline (will retry)'
+                  : lastSyncedAt
+                    ? `Last synced ${new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                    : 'Connected'}
+            </p>
+          ) : (
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              Sign up or log in with the same email on your Android phone and Windows desktop to keep all habits, logs, journal entries, and focus stats synced.
+            </p>
+          )}
+        </div>
+
+        {authUser ? (
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void onSyncNow()}
+              disabled={syncStatus === 'syncing'}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-semibold shadow cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
+              Sync Now
+            </button>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl glass-input hover:bg-rose-500/20 text-rose-300 text-xs font-semibold cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Sign Out
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onOpenAuth('signup')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 text-white text-xs font-bold shadow cursor-pointer"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              Create Account
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenAuth('login')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl glass-input hover:bg-white/20 text-xs font-semibold cursor-pointer"
+            >
+              Log In
+            </button>
+          </div>
+        )}
+      </GlassCard>
 
       {/* Appearance & Privacy */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

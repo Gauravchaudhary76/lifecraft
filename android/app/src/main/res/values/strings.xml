@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">LifeCraft</string>
+    <string name="title_activity_main">LifeCraft</string>
+    <string name="package_name">com.gaurav.lifecraft</string>
+    <string name="custom_url_scheme">com.gaurav.lifecraft</string>
+</resources>

@@ -1,6 +1,11 @@
 node_modules
 dist
+release
 .superpowers
 *.local
 *.tsbuildinfo
 .DS_Store
+android/.gradle
+android/app/build
+android/build
+android/local.properties

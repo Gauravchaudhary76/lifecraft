@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Compass } from 'lucide-react';
@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS, seedInitialData } from './db/seed';
 import type {
   ActiveBackgroundConfig,
   AppSettings,
+  AuthUser,
   BackgroundItem,
   FocusSession,
   Habit,
@@ -18,8 +19,15 @@ import { toLocalDateKey } from './utils/date';
 import { calculateDayCompletionSummary, isHabitLogCompleted } from './lib/discipline';
 import { calculateOverallStreak } from './lib/streaks';
 import { checkAndTriggerDueReminders } from './lib/notifications';
+import {
+  clearStoredAuth,
+  getStoredAuth,
+  recordDeletedId,
+  syncWithCloud,
+} from './lib/cloudSync';
 import { BackgroundStage } from './components/ui/BackgroundStage';
 import { AppShell } from './components/layout/AppShell';
+import { AuthModal } from './components/auth/AuthModal';
 import { DashboardPage } from './pages/DashboardPage';
 import { HabitsPage } from './pages/HabitsPage';
 import { CalendarPage } from './pages/CalendarPage';
@@ -50,17 +58,63 @@ export function App(): React.ReactElement {
   const [ready, setReady] = useState(false);
   const [activeSection, setActiveSection] = useState<NavSection>('dashboard');
   const [focusHabitId, setFocusHabitId] = useState<string | undefined>(undefined);
+  const [authState, setAuthState] = useState<{ token: string; user: AuthUser } | null>(() =>
+    getStoredAuth()
+  );
+  const [authModalMode, setAuthModalMode] = useState<'signup' | 'login' | null>(null);
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const syncTimerRef = useRef<number | null>(null);
   const prefersDark = usePrefersDark();
+
+  const runSync = useCallback(async (tokenOverride?: string) => {
+    const token = tokenOverride ?? authState?.token;
+    if (!token) return;
+    setSyncStatus('syncing');
+    try {
+      const res = await syncWithCloud(token);
+      setLastSyncedAt(res.syncedAt);
+      setSyncStatus('synced');
+    } catch {
+      setSyncStatus('error');
+    }
+  }, [authState?.token]);
+
+  const scheduleCloudSync = useCallback(() => {
+    if (!authState?.token) return;
+    if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = window.setTimeout(() => {
+      void runSync();
+    }, 1200);
+  }, [authState?.token, runSync]);
 
   useEffect(() => {
     let mounted = true;
     void seedInitialData().then(() => {
-      if (mounted) setReady(true);
+      if (mounted) {
+        setReady(true);
+        if (authState?.token) {
+          void runSync(authState.token);
+        }
+      }
     });
     return () => {
       mounted = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Periodic & window-focus background sync when signed in
+  useEffect(() => {
+    if (!ready || !authState?.token) return;
+    const onFocus = () => void runSync();
+    window.addEventListener('focus', onFocus);
+    const interval = window.setInterval(() => void runSync(), 45_000);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.clearInterval(interval);
+    };
+  }, [ready, authState?.token, runSync]);
 
   const habits = useLiveQuery(() => db.habits.orderBy('order').toArray(), [], []);
   const logs = useLiveQuery(() => db.habitLogs.toArray(), [], []);
@@ -114,7 +168,13 @@ export function App(): React.ReactElement {
 
   const handleUpdateSettings = async (partial: Partial<AppSettings>) => {
     const current = (await db.settings.get('app')) ?? DEFAULT_SETTINGS;
-    await db.settings.put({ ...current, ...partial, id: 'app' });
+    await db.settings.put({
+      ...current,
+      ...partial,
+      id: 'app',
+      updatedAt: new Date().toISOString(),
+    });
+    scheduleCloudSync();
   };
 
   const handleCycleTheme = () => {
@@ -141,16 +201,19 @@ export function App(): React.ReactElement {
       note: note !== undefined ? note : existing?.note,
       updatedAt: new Date().toISOString(),
     });
+    scheduleCloudSync();
   };
 
   const handleSaveHabit = async (
     habitData: Omit<Habit, 'id' | 'createdAt' | 'order'>,
     existingId?: string
   ) => {
+    const nowIso = new Date().toISOString();
     if (existingId) {
       const prev = await db.habits.get(existingId);
       if (prev) {
-        await db.habits.put({ ...prev, ...habitData });
+        await db.habits.put({ ...prev, ...habitData, updatedAt: nowIso });
+        scheduleCloudSync();
         return;
       }
     }
@@ -159,19 +222,29 @@ export function App(): React.ReactElement {
       ...habitData,
       id: `habit-${Date.now()}`,
       order: maxOrder + 1,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
     });
+    scheduleCloudSync();
   };
 
   const handleDeleteHabit = async (id: string) => {
+    recordDeletedId(id);
     await db.transaction('rw', [db.habits, db.habitLogs], async () => {
+      const relatedLogs = await db.habitLogs.where('habitId').equals(id).toArray();
+      relatedLogs.forEach((l) => recordDeletedId(l.id));
       await db.habits.delete(id);
       await db.habitLogs.where('habitId').equals(id).delete();
     });
+    scheduleCloudSync();
   };
 
   const handleToggleArchiveHabit = async (habit: Habit) => {
-    await db.habits.update(habit.id, { isArchived: !habit.isArchived });
+    await db.habits.update(habit.id, {
+      isArchived: !habit.isArchived,
+      updatedAt: new Date().toISOString(),
+    });
+    scheduleCloudSync();
   };
 
   const handleAddCategory = async (name: string, color: string) => {
@@ -180,11 +253,15 @@ export function App(): React.ReactElement {
       name,
       color,
       isDefault: false,
+      updatedAt: new Date().toISOString(),
     });
+    scheduleCloudSync();
   };
 
   const handleDeleteCategory = async (id: string) => {
+    recordDeletedId(id);
     await db.categories.delete(id);
+    scheduleCloudSync();
   };
 
   const handleSaveJournal = async (entry: Omit<JournalEntry, 'id' | 'updatedAt'>) => {
@@ -193,6 +270,7 @@ export function App(): React.ReactElement {
       id: `journal-${entry.date}`,
       updatedAt: new Date().toISOString(),
     });
+    scheduleCloudSync();
   };
 
   const handleLogFocusSession = async (session: Omit<FocusSession, 'id'>) => {
@@ -200,6 +278,7 @@ export function App(): React.ReactElement {
       ...session,
       id: `focus-${Date.now()}`,
     });
+    scheduleCloudSync();
   };
 
   const handleUploadBackground = async (item: BackgroundItem) => {
@@ -217,10 +296,13 @@ export function App(): React.ReactElement {
       config,
       createdAt: new Date().toISOString(),
     });
+    scheduleCloudSync();
   };
 
   const handleDeletePreset = async (id: string) => {
+    recordDeletedId(id);
     await db.backgroundPresets.delete(id);
+    scheduleCloudSync();
   };
 
   if (!ready) {
@@ -261,6 +343,10 @@ export function App(): React.ReactElement {
         onCycleTheme={handleCycleTheme}
         currentStreak={streak.current}
         dailyProgressPercent={summary.percent}
+        authUser={authState?.user ?? null}
+        syncStatus={syncStatus}
+        onOpenAuth={() => setAuthModalMode('signup')}
+        onSyncNow={() => void runSync()}
       >
         <AnimatePresence initial={false}>
           <motion.div
@@ -357,6 +443,17 @@ export function App(): React.ReactElement {
                 settings={settings}
                 backgrounds={backgrounds}
                 presets={presets}
+                authUser={authState?.user ?? null}
+                syncStatus={syncStatus}
+                lastSyncedAt={lastSyncedAt}
+                onOpenAuth={(m) => setAuthModalMode(m)}
+                onSyncNow={() => runSync()}
+                onSignOut={() => {
+                  clearStoredAuth();
+                  setAuthState(null);
+                  setSyncStatus('idle');
+                  setLastSyncedAt(null);
+                }}
                 onUpdateSettings={handleUpdateSettings}
                 onUploadBackground={handleUploadBackground}
                 onDeleteBackground={handleDeleteBackground}
@@ -367,6 +464,20 @@ export function App(): React.ReactElement {
           </motion.div>
         </AnimatePresence>
       </AppShell>
+
+      {authModalMode && (
+        <AuthModal
+          initialMode={authModalMode}
+          onClose={() => setAuthModalMode(null)}
+          onAuthenticated={async (token, user) => {
+            setAuthState({ token, user });
+            if (!settings.userName) {
+              await handleUpdateSettings({ userName: user.name });
+            }
+            await runSync(token);
+          }}
+        />
+      )}
     </>
   );
 }

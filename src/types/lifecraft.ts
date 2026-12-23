@@ -32,6 +32,7 @@ export interface Habit {
   isArchived: boolean;
   order: number;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface HabitLog {
@@ -77,6 +78,7 @@ export interface Category {
   name: string;
   color: string;
   isDefault: boolean;
+  updatedAt?: string;
 }
 
 export interface BackgroundItem {
@@ -115,6 +117,13 @@ export interface AppSettings {
   dailyReminderTime: string;
   activeBackground: ActiveBackgroundConfig;
   userName?: string;
+  updatedAt?: string;
+}
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
 }
 
 export interface AchievementBadge {
