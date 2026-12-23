@@ -7,6 +7,7 @@ import {
   Play,
   RotateCcw,
   Square,
+  Sun,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ import { formatReadableDate, getRecentDateKeys, toLocalDateKey } from '../utils/
 import { calculateDayCompletionSummary, isHabitLogCompleted } from '../lib/discipline';
 import { getDailyQuote } from '../data/presets';
 import { ambientAudio, type AmbientSoundId } from '../lib/ambientAudio';
+import { useScreenWakeLock } from '../lib/wakeLock';
 import { CircularProgress } from '../components/ui/CircularProgress';
 import { GlassCard } from '../components/ui/GlassCard';
 
@@ -64,6 +66,7 @@ export const FocusModePage: React.FC<FocusModePageProps> = ({
   const [ambientSound, setAmbientSound] = useState<AmbientSoundId>('none');
   const [volume, setVolume] = useState(0.35);
   const sessionStartRef = useRef<string | null>(null);
+  const wakeLockStatus = useScreenWakeLock(status === 'running');
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 1000);
@@ -224,9 +227,17 @@ export const FocusModePage: React.FC<FocusModePageProps> = ({
           </p>
         </div>
 
-        <div className="px-4 py-2 rounded-2xl glass-surface text-xs font-bold flex items-center gap-2">
-          <Flame className="w-4 h-4 text-cyan-400" />
-          <span>Daily Progress: {summary.percent}%</span>
+        <div className="flex items-center gap-2">
+          {status === 'running' && wakeLockStatus === 'active' && (
+            <div className="px-3.5 py-2 rounded-2xl glass-surface text-xs font-semibold flex items-center gap-1.5 text-amber-300 border border-amber-400/30">
+              <Sun className="w-3.5 h-3.5" />
+              <span>Screen Awake</span>
+            </div>
+          )}
+          <div className="px-4 py-2 rounded-2xl glass-surface text-xs font-bold flex items-center gap-2">
+            <Flame className="w-4 h-4 text-cyan-400" />
+            <span>Daily Progress: {summary.percent}%</span>
+          </div>
         </div>
       </div>
 

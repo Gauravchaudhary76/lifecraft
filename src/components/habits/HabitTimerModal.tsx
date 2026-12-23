@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Pause, Play, RotateCcw, X } from 'lucide-react';
 import type { Habit } from '../../types/lifecraft';
+import { useScreenWakeLock } from '../../lib/wakeLock';
 import { CircularProgress } from '../ui/CircularProgress';
 
 interface HabitTimerModalProps {
@@ -20,6 +21,7 @@ export const HabitTimerModal: React.FC<HabitTimerModalProps> = ({
 }) => {
   const [running, setRunning] = useState(true);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  useScreenWakeLock(running);
 
   useEffect(() => {
     if (!running) return;

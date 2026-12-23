@@ -1,5 +1,21 @@
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, powerSaveBlocker, shell } = require('electron');
 const path = require('node:path');
+
+let wakeLockBlockerId = null;
+
+function setKeepScreenOn(enabled) {
+  if (enabled) {
+    if (wakeLockBlockerId === null || !powerSaveBlocker.isStarted(wakeLockBlockerId)) {
+      wakeLockBlockerId = powerSaveBlocker.start('prevent-display-sleep');
+    }
+    return true;
+  }
+  if (wakeLockBlockerId !== null && powerSaveBlocker.isStarted(wakeLockBlockerId)) {
+    powerSaveBlocker.stop(wakeLockBlockerId);
+  }
+  wakeLockBlockerId = null;
+  return false;
+}
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -12,6 +28,7 @@ function createWindow() {
     backgroundColor: '#060916',
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
     },
@@ -28,6 +45,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  ipcMain.handle('set-keep-screen-on', (_event, enabled) => setKeepScreenOn(Boolean(enabled)));
   createWindow();
 
   app.on('activate', () => {
@@ -38,6 +56,7 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
+  setKeepScreenOn(false);
   if (process.platform !== 'darwin') {
     app.quit();
   }
