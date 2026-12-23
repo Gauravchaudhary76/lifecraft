@@ -6,7 +6,7 @@ import type {
   Habit,
   HabitLog,
   JournalEntry,
-} from '../types/lifecraft';
+} from '../types/lifecraft.js';
 
 export interface SyncSnapshot {
   habits: Habit[];

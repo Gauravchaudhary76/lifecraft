@@ -1,5 +1,5 @@
-import { authenticateRequest } from '../_lib/auth';
-import { corsPreflight, jsonError, jsonOk } from '../_lib/http';
+import { authenticateRequest } from '../_lib/auth.js';
+import { corsPreflight, jsonError, jsonOk } from '../_lib/http.js';
 
 export async function OPTIONS(): Promise<Response> {
   return corsPreflight();

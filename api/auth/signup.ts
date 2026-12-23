@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
-import { emailKey, hashPassword, signAuthToken } from '../_lib/auth';
-import { readPrivateJson, writePrivateJson, type StoredUserRecord } from '../_lib/blobStore';
-import { corsPreflight, jsonError, jsonOk } from '../_lib/http';
-import type { SyncSnapshot } from '../../src/lib/syncMerge';
+import { emailKey, hashPassword, signAuthToken } from '../_lib/auth.js';
+import { readPrivateJson, writePrivateJson, type StoredUserRecord } from '../_lib/blobStore.js';
+import { corsPreflight, jsonError, jsonOk } from '../_lib/http.js';
+import type { SyncSnapshot } from '../../src/lib/syncMerge.js';
 
 export async function OPTIONS(): Promise<Response> {
   return corsPreflight();

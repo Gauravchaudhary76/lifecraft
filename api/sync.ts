@@ -1,7 +1,7 @@
-import { authenticateRequest } from './_lib/auth';
-import { readPrivateJson, writePrivateJson } from './_lib/blobStore';
-import { corsPreflight, jsonError, jsonOk } from './_lib/http';
-import { mergeSyncSnapshots, type SyncSnapshot } from '../src/lib/syncMerge';
+import { authenticateRequest } from './_lib/auth.js';
+import { readPrivateJson, writePrivateJson } from './_lib/blobStore.js';
+import { corsPreflight, jsonError, jsonOk } from './_lib/http.js';
+import { mergeSyncSnapshots, type SyncSnapshot } from '../src/lib/syncMerge.js';
 
 export async function OPTIONS(): Promise<Response> {
   return corsPreflight();

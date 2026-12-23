@@ -1,4 +1,4 @@
-import { corsPreflight, jsonOk } from './_lib/http';
+import { corsPreflight, jsonOk } from './_lib/http.js';
 
 export async function OPTIONS(): Promise<Response> {
   return corsPreflight();

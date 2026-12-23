@@ -1,6 +1,6 @@
-import { emailKey, signAuthToken, verifyPassword } from '../_lib/auth';
-import { readPrivateJson, type StoredUserRecord } from '../_lib/blobStore';
-import { corsPreflight, jsonError, jsonOk } from '../_lib/http';
+import { emailKey, signAuthToken, verifyPassword } from '../_lib/auth.js';
+import { readPrivateJson, type StoredUserRecord } from '../_lib/blobStore.js';
+import { corsPreflight, jsonError, jsonOk } from '../_lib/http.js';
 
 export async function OPTIONS(): Promise<Response> {
   return corsPreflight();
