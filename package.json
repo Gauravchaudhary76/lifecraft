@@ -17,21 +17,24 @@
     "test:watch": "vitest",
     "preview": "vite preview",
     "cap:sync": "npm run build && npx cap sync android",
-    "desktop:exe": "npm run build && npx electron-builder --win portable"
+    "desktop:exe": "npm run build && npx electron-builder --win dir"
   },
   "build": {
     "appId": "com.gaurav.lifecraft",
     "productName": "LifeCraft",
+    "compression": "normal",
+    "npmRebuild": false,
     "directories": {
       "output": "release"
     },
     "files": [
       "dist/**/*",
-      "electron/**/*"
+      "electron/**/*",
+      "!node_modules/**/*"
     ],
     "win": {
       "target": [
-        "portable"
+        "dir"
       ],
       "signAndEditExecutable": false
     }

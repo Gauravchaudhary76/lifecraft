@@ -34,6 +34,14 @@ npm run dev
 - `npm run dev` — Start local development server
 - `npm test` — Run unit and integration tests
 - `npm run build` — Type-check and build production bundle into `dist/`
+- `npm run cap:sync` — Build web assets and sync into the Capacitor Android project
+- `npm run desktop:exe` — Build and package the Windows Electron desktop app into `release/win-unpacked/LifeCraft.exe`
+
+### Multi-Device Sync, Android & Desktop
+
+- **Web:** Hosted on Vercel with serverless `/api/auth/*` and `/api/sync` routes backed by private storage so signing up with the same account keeps habits, logs, journal entries, focus sessions, and settings synced across devices.
+- **Android APK:** Run `npm run cap:sync` and then `cd android && ./gradlew assembleDebug` to generate `android/app/build/outputs/apk/debug/app-debug.apk`.
+- **Windows Desktop:** Run `npm run desktop:exe` to generate `release/win-unpacked/LifeCraft.exe`.
 
 ## License
 
