@@ -6,7 +6,6 @@ import {
   CalendarDays,
   Cloud,
   CloudOff,
-  Compass,
   Eye,
   EyeOff,
   Flame,
@@ -17,13 +16,13 @@ import {
   Moon,
   RefreshCw,
   Settings,
-  Sparkles,
   Sun,
   Timer,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
-import type { AuthUser, NavSection, ThemeMode } from '../../types/lifecraft';
+import type { AnimationIntensity, AuthUser, NavSection, ThemeMode } from '../../types/lifecraft';
+import { AnimatedAvatar } from '../ui/AnimatedAvatar';
 
 interface AppShellProps {
   activeSection: NavSection;
@@ -37,6 +36,7 @@ interface AppShellProps {
   dailyProgressPercent: number;
   authUser: AuthUser | null;
   syncStatus: 'idle' | 'syncing' | 'synced' | 'error';
+  animationIntensity: AnimationIntensity;
   onOpenAuth: () => void;
   onSyncNow: () => void;
   children: React.ReactNode;
@@ -70,6 +70,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   dailyProgressPercent,
   authUser,
   syncStatus,
+  animationIntensity,
   onOpenAuth,
   onSyncNow,
   children,
@@ -124,9 +125,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       <aside className="hidden lg:flex lg:flex-col lg:w-72 shrink-0 p-4 sticky top-0 h-screen">
         <div className="glass-surface-strong rounded-3xl h-full flex flex-col p-4">
           <div className="flex items-center gap-3 px-2 pt-1 pb-5">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/30 text-white">
-              <Compass className="w-5 h-5" />
-            </div>
+            <AnimatedAvatar size="md" animationIntensity={animationIntensity} />
             <div>
               <h1 className="text-lg font-extrabold tracking-tight" style={{ color: 'var(--text-primary)' }}>
                 LifeCraft
@@ -237,9 +236,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       <header className="lg:hidden sticky top-0 z-40 px-4 pt-3 pb-2">
         <div className="glass-surface-strong rounded-2xl px-4 py-2.5 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-400 flex items-center justify-center text-white">
-              <Sparkles className="w-4 h-4" />
-            </div>
+            <AnimatedAvatar size="sm" animationIntensity={animationIntensity} />
             <span className="font-extrabold tracking-tight" style={{ color: 'var(--text-primary)' }}>
               LifeCraft
             </span>

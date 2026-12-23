@@ -30,13 +30,15 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "build/icon.ico",
       "!node_modules/**/*"
     ],
     "win": {
       "target": [
         "dir"
       ],
-      "signAndEditExecutable": false
+      "icon": "build/icon.ico",
+      "signExecutable": false
     }
   },
   "dependencies": {

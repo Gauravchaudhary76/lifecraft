@@ -27,6 +27,7 @@ import {
 import { calculateOverallStreak } from '../lib/streaks';
 import { GlassCard } from '../components/ui/GlassCard';
 import { CircularProgress } from '../components/ui/CircularProgress';
+import { AnimatedAvatar } from '../components/ui/AnimatedAvatar';
 import { ActivityCard } from '../components/habits/ActivityCard';
 
 interface DashboardPageProps {
@@ -108,10 +109,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{readableDate}</span>
               </div>
-              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight" style={{ color: 'var(--text-primary)' }}>
-                {greeting}
-                {settings.userName ? `, ${settings.userName}` : ''}!
-              </h2>
+              <div className="flex items-center gap-3.5">
+                <AnimatedAvatar size="lg" animationIntensity={settings.animationIntensity} />
+                <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+                  {greeting}
+                  {settings.userName ? `, ${settings.userName}` : ''}!
+                </h2>
+              </div>
               <p className="text-sm sm:text-base font-medium max-w-xl" style={{ color: 'var(--text-secondary)' }}>
                 “{quote}”
               </p>

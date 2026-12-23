@@ -8,6 +8,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 620,
     title: 'LifeCraft',
+    icon: path.join(__dirname, '..', 'build', 'icon.ico'),
     backgroundColor: '#060916',
     autoHideMenuBar: true,
     webPreferences: {

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Compass } from 'lucide-react';
 import { db } from './db/database';
 import { DEFAULT_SETTINGS, seedInitialData } from './db/seed';
 import type {
@@ -26,6 +25,7 @@ import {
   syncWithCloud,
 } from './lib/cloudSync';
 import { BackgroundStage } from './components/ui/BackgroundStage';
+import { AnimatedAvatar } from './components/ui/AnimatedAvatar';
 import { AppShell } from './components/layout/AppShell';
 import { AuthModal } from './components/auth/AuthModal';
 import { DashboardPage } from './pages/DashboardPage';
@@ -308,13 +308,7 @@ export function App(): React.ReactElement {
   if (!ready) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950 text-white gap-4">
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ repeat: Infinity, duration: 2.2, ease: 'linear' }}
-          className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-cyan-400 flex items-center justify-center shadow-xl shadow-indigo-500/30"
-        >
-          <Compass className="w-7 h-7" />
-        </motion.div>
+        <AnimatedAvatar size="xl" animationIntensity="full" />
         <p className="text-sm font-semibold tracking-wide text-slate-300">
           Preparing your LifeCraft workspace…
         </p>
@@ -345,6 +339,7 @@ export function App(): React.ReactElement {
         dailyProgressPercent={summary.percent}
         authUser={authState?.user ?? null}
         syncStatus={syncStatus}
+        animationIntensity={settings.animationIntensity}
         onOpenAuth={() => setAuthModalMode('signup')}
         onSyncNow={() => void runSync()}
       >
