@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  BellRing,
   CheckCircle2,
   Flame,
   Pause,
@@ -15,7 +16,12 @@ import type { AppSettings, FocusSession, Habit, HabitLog } from '../types/lifecr
 import { formatReadableDate, getRecentDateKeys, toLocalDateKey } from '../utils/date';
 import { calculateDayCompletionSummary, isHabitLogCompleted } from '../lib/discipline';
 import { getDailyQuote } from '../data/presets';
-import { ambientAudio, type AmbientSoundId } from '../lib/ambientAudio';
+import {
+  ambientAudio,
+  type AmbientSoundId,
+  type CompletionSoundId,
+} from '../lib/ambientAudio';
+import { sendLocalNotification } from '../lib/notifications';
 import { useScreenWakeLock } from '../lib/wakeLock';
 import { CircularProgress } from '../components/ui/CircularProgress';
 import { GlassCard } from '../components/ui/GlassCard';
@@ -44,6 +50,15 @@ const SOUNDS: Array<{ id: AmbientSoundId; label: string }> = [
   { id: 'zen', label: 'Zen Drone' },
 ];
 
+const COMPLETION_SOUNDS: Array<{ id: CompletionSoundId; label: string }> = [
+  { id: 'bell', label: 'Bell Chime' },
+  { id: 'gong', label: 'Soft Gong' },
+  { id: 'alarm', label: 'Alert Pulse' },
+  { id: 'none', label: 'Mute' },
+];
+
+const COMPLETION_SOUND_KEY = 'lifecraft_completion_sound';
+
 export const FocusModePage: React.FC<FocusModePageProps> = ({
   habits,
   logs,
@@ -64,8 +79,19 @@ export const FocusModePage: React.FC<FocusModePageProps> = ({
   const [status, setStatus] = useState<'idle' | 'running' | 'paused'>('idle');
   const [selectedHabitId, setSelectedHabitId] = useState<string>(initialHabitId ?? '');
   const [ambientSound, setAmbientSound] = useState<AmbientSoundId>('none');
+  const [completionSound, setCompletionSound] = useState<CompletionSoundId>(() => {
+    try {
+      const saved = localStorage.getItem(COMPLETION_SOUND_KEY) as CompletionSoundId | null;
+      return saved || 'bell';
+    } catch {
+      return 'bell';
+    }
+  });
+  const [completionBanner, setCompletionBanner] = useState<string>('');
   const [volume, setVolume] = useState(0.35);
   const sessionStartRef = useRef<string | null>(null);
+  const targetEndMsRef = useRef<number | null>(null);
+  const completedGuardRef = useRef<boolean>(false);
   const wakeLockStatus = useScreenWakeLock(status === 'running');
 
   useEffect(() => {
@@ -137,9 +163,25 @@ export const FocusModePage: React.FC<FocusModePageProps> = ({
     }
 
     sessionStartRef.current = null;
+    targetEndMsRef.current = null;
     setStatus('idle');
     if (completed) {
-      ambientAudio.playCompletionChime();
+      void ambientAudio.playCompletionChime(completionSound);
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        try {
+          navigator.vibrate([220, 120, 220]);
+        } catch {
+          // ignore if vibration blocked
+        }
+      }
+      const bannerMsg =
+        mode === 'focus'
+          ? `Focus session complete (${plannedMinutes}m)! Time for a ${breakMinutes}m break.`
+          : 'Break finished! Ready for your next focus block.';
+      setCompletionBanner(bannerMsg);
+      if (settings.notificationsEnabled) {
+        sendLocalNotification('LifeCraft Focus Timer', bannerMsg);
+      }
       const nextMode = mode === 'focus' ? 'break' : 'focus';
       setMode(nextMode);
       setSecondsLeft((nextMode === 'focus' ? focusMinutes : breakMinutes) * 60);
@@ -149,24 +191,38 @@ export const FocusModePage: React.FC<FocusModePageProps> = ({
   };
 
   useEffect(() => {
-    if (status !== 'running') return;
-    const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          void finalizeSession(true);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    if (status !== 'running') {
+      targetEndMsRef.current = null;
+      return;
+    }
+
+    completedGuardRef.current = false;
+    if (!targetEndMsRef.current) {
+      targetEndMsRef.current = Date.now() + secondsLeft * 1000;
+    }
+
+    const tick = () => {
+      if (!targetEndMsRef.current || completedGuardRef.current) return;
+      const remaining = Math.max(0, Math.ceil((targetEndMsRef.current - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining <= 0 && !completedGuardRef.current) {
+        completedGuardRef.current = true;
+        void finalizeSession(true);
+      }
+    };
+
+    const id = window.setInterval(tick, 500);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, mode, focusMinutes, breakMinutes, activeHabit?.id]);
+  }, [status, mode, focusMinutes, breakMinutes, activeHabit?.id, completionSound]);
 
   const handleStartOrResume = () => {
+    void ambientAudio.unlock();
+    setCompletionBanner('');
     if (status === 'idle') {
       sessionStartRef.current = new Date().toISOString();
     }
+    targetEndMsRef.current = Date.now() + secondsLeft * 1000;
     setStatus('running');
   };
 
@@ -288,6 +344,13 @@ export const FocusModePage: React.FC<FocusModePageProps> = ({
             label={`${mm}:${ss}`}
             sublabel={mode === 'focus' ? 'Stay deeply present' : 'Rest & breathe'}
           />
+
+          {completionBanner && (
+            <div className="w-full rounded-2xl px-4 py-2.5 bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-bold flex items-center justify-center gap-2">
+              <BellRing className="w-4 h-4 shrink-0" />
+              <span>{completionBanner}</span>
+            </div>
+          )}
 
           {/* Timer Controls */}
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -484,6 +547,49 @@ export const FocusModePage: React.FC<FocusModePageProps> = ({
               className="w-full accent-cyan-400"
               aria-label="Ambient sound volume"
             />
+
+            <div className="pt-3 border-t border-white/15 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+                  <BellRing className="w-3.5 h-3.5 text-amber-400" />
+                  Timer End Sound
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void ambientAudio.unlock().then(() => ambientAudio.playCompletionChime(completionSound));
+                  }}
+                  disabled={completionSound === 'none'}
+                  className="px-2.5 py-1 rounded-lg glass-input text-[11px] font-semibold hover:bg-white/20 disabled:opacity-50 cursor-pointer"
+                >
+                  Test Sound
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {COMPLETION_SOUNDS.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setCompletionSound(c.id);
+                      try {
+                        localStorage.setItem(COMPLETION_SOUND_KEY, c.id);
+                      } catch {
+                        // ignore storage errors
+                      }
+                      if (c.id !== 'none') {
+                        void ambientAudio.unlock().then(() => ambientAudio.playCompletionChime(c.id));
+                      }
+                    }}
+                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold cursor-pointer ${
+                      completionSound === c.id ? 'bg-amber-500 text-white shadow' : 'glass-input'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </GlassCard>
 
           {/* Focus Statistics */}

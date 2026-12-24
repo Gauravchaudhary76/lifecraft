@@ -1,4 +1,5 @@
 export type AmbientSoundId = 'none' | 'rain' | 'wind' | 'brown' | 'zen';
+export type CompletionSoundId = 'bell' | 'gong' | 'alarm' | 'none';
 
 class AmbientSoundEngine {
   private ctx: AudioContext | null = null;
@@ -9,15 +10,36 @@ class AmbientSoundEngine {
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
     if (!this.ctx) {
       this.ctx = new AudioCtx();
     }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
-    }
     return this.ctx;
+  }
+
+  public async unlock(): Promise<void> {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        // ignore if called outside gesture
+      }
+    }
+    try {
+      // Play 1 silent sample to permanently unlock audio output on Safari/Android/Chrome
+      const buffer = ctx.createBuffer(1, 1, ctx.sampleRate || 44100);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      // ignore
+    }
   }
 
   public setVolume(vol: number): void {
@@ -47,6 +69,9 @@ class AmbientSoundEngine {
 
     const ctx = this.ensureContext();
     if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      void ctx.resume();
+    }
 
     const masterGain = ctx.createGain();
     masterGain.gain.value = this.volume * 0.45;
@@ -73,7 +98,6 @@ class AmbientSoundEngine {
       return;
     }
 
-    // Filtered noise generator for rain, wind, brown noise
     const bufferSize = ctx.sampleRate * 2;
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -116,23 +140,67 @@ class AmbientSoundEngine {
     });
   }
 
-  public playCompletionChime(): void {
+  public async playCompletionChime(style: CompletionSoundId = 'bell'): Promise<void> {
+    if (style === 'none') return;
     const ctx = this.ensureContext();
     if (!ctx) return;
+
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        // ignore
+      }
+    }
+
     const now = ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99];
-    notes.forEach((freq, i) => {
+
+    const scheduleNote = (
+      freq: number,
+      startOffset: number,
+      duration: number,
+      peakGain: number,
+      type: OscillatorType = 'sine'
+    ) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'sine';
+      osc.type = type;
       osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.001, now + i * 0.11);
-      gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.11 + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.85);
+      gain.gain.setValueAtTime(0.001, now + startOffset);
+      gain.gain.exponentialRampToValueAtTime(peakGain, now + startOffset + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(now + i * 0.11);
-      osc.stop(now + i * 0.11 + 0.9);
+      osc.start(now + startOffset);
+      osc.stop(now + startOffset + duration + 0.05);
+    };
+
+    if (style === 'gong') {
+      // Deep resonant meditation gong repeated softly twice
+      [0, 1.35].forEach((offset) => {
+        scheduleNote(196.0, offset, 1.6, 0.36, 'sine');
+        scheduleNote(293.66, offset, 1.3, 0.18, 'triangle');
+        scheduleNote(392.0, offset + 0.02, 1.1, 0.12, 'sine');
+      });
+      return;
+    }
+
+    if (style === 'alarm') {
+      // Crisp 3-pulse digital chime alert
+      [0, 0.6, 1.2].forEach((offset) => {
+        scheduleNote(880, offset, 0.18, 0.3, 'triangle');
+        scheduleNote(1174.66, offset + 0.18, 0.22, 0.34, 'triangle');
+      });
+      return;
+    }
+
+    // Default 'bell': bright 2-phrase ascending bell chime
+    const phrases = [0, 1.15];
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    phrases.forEach((phraseOffset) => {
+      notes.forEach((freq, i) => {
+        scheduleNote(freq, phraseOffset + i * 0.12, 0.9, 0.28, 'sine');
+      });
     });
   }
 
