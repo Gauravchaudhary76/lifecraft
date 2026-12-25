@@ -336,12 +336,13 @@ export const FocusModePage: React.FC<FocusModePageProps> = ({
 
           <CircularProgress
             value={progressPercent}
-            size={230}
+            size={268}
             strokeWidth={14}
             accentFrom={mode === 'focus' ? '#6366f1' : '#10b981'}
             accentTo={mode === 'focus' ? '#06b6d4' : '#38bdf8'}
             showPercent={false}
-            label={`${mm}:${ss}`}
+            centerText={`${mm}:${ss}`}
+            centerTextClassName="text-5xl sm:text-6xl font-extrabold tracking-tight tabular-nums"
             sublabel={mode === 'focus' ? 'Stay deeply present' : 'Rest & breathe'}
           />
 

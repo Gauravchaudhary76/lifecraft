@@ -76,12 +76,13 @@ export const HabitTimerModal: React.FC<HabitTimerModalProps> = ({
         <div className="flex flex-col items-center justify-center my-4">
           <CircularProgress
             value={percent}
-            size={180}
+            size={200}
             strokeWidth={12}
             accentFrom={habit.color}
             accentTo="#38bdf8"
             showPercent={false}
-            label={formatted}
+            centerText={formatted}
+            centerTextClassName="text-4xl font-extrabold tracking-tight tabular-nums"
             sublabel={`${percent}% of daily goal`}
           />
         </div>

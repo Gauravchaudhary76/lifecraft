@@ -7,6 +7,8 @@ interface CircularProgressProps {
   strokeWidth?: number;
   label?: string;
   sublabel?: string;
+  centerText?: string;
+  centerTextClassName?: string;
   accentFrom?: string;
   accentTo?: string;
   showPercent?: boolean;
@@ -18,6 +20,8 @@ export const CircularProgress: React.FC<CircularProgressProps> = ({
   strokeWidth = 12,
   label,
   sublabel,
+  centerText,
+  centerTextClassName = 'text-5xl sm:text-6xl font-extrabold tracking-tight tabular-nums',
   accentFrom = '#6366f1',
   accentTo = '#06b6d4',
   showPercent = true,
@@ -61,18 +65,24 @@ export const CircularProgress: React.FC<CircularProgressProps> = ({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
-        {showPercent && (
-          <span className="text-3xl font-extrabold tracking-tight" style={{ color: 'var(--text-primary)' }}>
-            {clamped}%
+        {centerText ? (
+          <span className={centerTextClassName} style={{ color: 'var(--text-primary)' }}>
+            {centerText}
           </span>
+        ) : (
+          showPercent && (
+            <span className="text-3xl font-extrabold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+              {clamped}%
+            </span>
+          )
         )}
         {label && (
-          <span className="text-xs font-semibold uppercase tracking-wider mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+          <span className="text-xs font-semibold uppercase tracking-wider mt-1" style={{ color: 'var(--text-secondary)' }}>
             {label}
           </span>
         )}
         {sublabel && (
-          <span className="text-[11px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+          <span className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
             {sublabel}
           </span>
         )}
